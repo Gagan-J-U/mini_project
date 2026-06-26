@@ -16,16 +16,20 @@ from app.rag.bm25_cache import (
     bm25_cache
 )
 
+from app.rag.context_expansion import (
+    expand_chunks
+)
+
 
 def retrieve_chunks(
     db: Session,
     workspace_id: str,
     subject_id: str,
     query: str,
-    top_k: int = 5,
+    top_k: int = 10,
     use_reranker: bool = False,
-    dense_top_k: int = 10,
-    sparse_top_k: int = 10,
+    dense_top_k: int = 30,
+    sparse_top_k: int = 30,
     rerank_top_n: int = 10
 ):
 
@@ -152,15 +156,11 @@ def retrieve_chunks(
 
     stage_start = perf_counter()
 
-    chunks = (
+    chunks = expand_chunks(
 
-        db.query(Chunk)
+        db=db,
 
-        .filter(
-            Chunk.id.in_(merged_chunk_ids)
-        )
-
-        .all()
+        chunk_ids=merged_chunk_ids
     )
 
     timings["db"] = perf_counter() - stage_start
@@ -184,9 +184,9 @@ def retrieve_chunks(
 
     hybrid_results = []
 
-    for chunk_id in merged_chunk_ids:
+    for chunk in chunks:
 
-        chunk = chunk_map.get(chunk_id)
+        chunk_id=chunk.id
 
         if not chunk:
             continue
@@ -206,14 +206,25 @@ def retrieve_chunks(
         )
 
         hybrid_score = (
-            1.0 / (60 + dense_rank_map[chunk_id])
-            if chunk_id in dense_rank_map
-            else 0.0
-        ) + (
-            1.0 / (60 + sparse_rank_map[chunk_id])
-            if chunk_id in sparse_rank_map
-            else 0.0
+            (
+                1.0 / (60 + dense_rank_map[chunk_id])
+                if chunk_id in dense_rank_map
+                else 0.0
+            )
+            +
+            (
+                1.0 / (60 + sparse_rank_map[chunk_id])
+                if chunk_id in sparse_rank_map
+                else 0.0
+            )
         )
+
+        # Expanded chunks inherit a small score
+        # so they appear after directly retrieved chunks.
+
+        if hybrid_score == 0:
+
+            hybrid_score = 0.03
 
         hybrid_results.append({
 

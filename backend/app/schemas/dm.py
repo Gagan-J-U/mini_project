@@ -23,6 +23,12 @@ class DMConversationResponse(
 
     latest_message_at: datetime | None = None
 
+    unread_count: int = 0
+
+    online: bool = False
+
+    last_seen: datetime | None = None
+
 
 class SendDMMessageRequest(
     BaseModel
@@ -42,3 +48,9 @@ class DMMessageResponse(
     content: str
 
     created_at: datetime
+
+    delivered_at: datetime | None = None
+
+    read_at: datetime | None = None
+
+    message_status: str = "sent"

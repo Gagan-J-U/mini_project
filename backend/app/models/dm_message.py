@@ -64,6 +64,16 @@ class DMMessage(Base):
         default=datetime.utcnow
     )
 
+    delivered_at = Column(
+        DateTime,
+        nullable=True
+    )
+
+    read_at = Column(
+        DateTime,
+        nullable=True
+    )
+
     conversation = relationship(
 
         "DMConversation",

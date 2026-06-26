@@ -1,5 +1,7 @@
 from datetime import datetime
-from pydantic import BaseModel
+from typing import Any
+
+from pydantic import BaseModel, Field
 
 
 class NotificationResponse(BaseModel):
@@ -8,8 +10,11 @@ class NotificationResponse(BaseModel):
     type: str
     title: str
     message: str | None = None
+    metadata_json: dict[str, Any] = Field(default_factory=dict)
+
     is_read: bool
     created_at: datetime
 
     class Config:
-        from_attributes = True
+        orm_mode = True
+        allow_population_by_field_name = True

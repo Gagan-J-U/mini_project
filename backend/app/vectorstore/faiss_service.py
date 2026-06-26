@@ -1,5 +1,6 @@
 import os
 import pickle
+import shutil
 
 import faiss
 import numpy as np
@@ -234,6 +235,93 @@ def save_bm25_corpus(
     if os.path.exists(index_path):
 
         os.remove(index_path)
+
+
+def replace_bm25_corpus(
+    workspace_id: str,
+    subject_id: str,
+    chunks: list
+):
+    subject_dir = get_subject_directory(
+        workspace_id,
+        subject_id
+    )
+
+    os.makedirs(
+        subject_dir,
+        exist_ok=True
+    )
+
+    corpus_path = os.path.join(
+        subject_dir,
+        "bm25_corpus.pkl"
+    )
+
+    index_path = os.path.join(
+        subject_dir,
+        "bm25_index.pkl"
+    )
+
+    with open(corpus_path, "wb") as file:
+        pickle.dump(
+            [
+                {
+                    "chunk_id": chunk["chunk_id"],
+                    "text": chunk["text"],
+                }
+                for chunk in chunks
+            ],
+            file
+        )
+
+    if os.path.exists(index_path):
+        os.remove(index_path)
+
+
+def clear_subject_cache(
+    workspace_id: str,
+    subject_id: str
+):
+    _index_cache.pop(
+        (
+            str(workspace_id),
+            str(subject_id)
+        ),
+        None
+    )
+
+
+def delete_subject_directory(
+    workspace_id: str,
+    subject_id: str
+):
+    clear_subject_cache(
+        workspace_id,
+        subject_id
+    )
+    shutil.rmtree(
+        get_subject_directory(
+            workspace_id,
+            subject_id
+        ),
+        ignore_errors=True
+    )
+
+
+def delete_workspace_directory(
+    workspace_id: str
+):
+    for key in list(_index_cache.keys()):
+        if key[0] == str(workspace_id):
+            _index_cache.pop(key, None)
+
+    shutil.rmtree(
+        os.path.join(
+            VECTOR_STORAGE_DIR,
+            str(workspace_id)
+        ),
+        ignore_errors=True
+    )
 
 
 # ==========================================

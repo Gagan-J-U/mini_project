@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   BookOpen,
   FileText,
   GitCompareArrows,
   Hash,
+  Mail,
   MessageSquare,
   Moon,
   Network,
@@ -12,27 +12,80 @@ import {
   PanelLeftOpen,
   Settings,
   Sun,
-  Users,
+  Loader2,
+  Trash2,
+  Users
 } from "lucide-react";
-import { NavLink } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { NavLink, useNavigate } from "react-router-dom";
 import { api } from "../../lib/api";
 import { cn, formatRelativeTime } from "../../lib/utils";
 import { useAppStore } from "../../store/app-store";
 import { useUiStore } from "../../store/ui-store";
-import type { AppRoute } from "../../types";
+import { NotificationBell } from "../notifications/NotificationCenter";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { NotificationBell } from "../notifications/NotificationCenter";
 
-const workspaceNav: { route: AppRoute; label: string; icon: typeof MessageSquare; path: string }[] = [
-  { route: "subjects", label: "Subjects", icon: BookOpen, path: "/subjects" },
-  { route: "chat", label: "Conversations", icon: MessageSquare, path: "/chat" },
-  { route: "documents", label: "Documents", icon: FileText, path: "/documents" },
-  { route: "comparisons", label: "Comparisons", icon: GitCompareArrows, path: "/comparisons" },
-  { route: "research", label: "Research Network", icon: Network, path: "/research" },
+
+const workspaceSection = [
+  {
+    label: "Subjects",
+    icon: BookOpen,
+    path: "/subjects",
+  },
+  {
+    label: "Members",
+    icon: Users,
+    path: "/members",
+  },
+];
+
+const knowledgeSection = [
+  {
+    label: "Documents",
+    icon: FileText,
+    path: "/documents",
+  },
+  {
+    label: "Conversations",
+    icon: MessageSquare,
+    path: "/chat",
+  },
+  {
+    label: "Comparisons",
+    icon: GitCompareArrows,
+    path: "/comparisons",
+  },
+];
+
+const collaborationSection = [
+  {
+    label: "Workspace Chat",
+    icon: Hash,
+    path: "/workspace-chat",
+  },
+];
+
+const globalSection = [
+  {
+    label: "Research Network",
+    icon: Network,
+    path: "/research",
+  },
+  {
+    label: "Invites",
+    icon: Mail,
+    path: "/invites",
+  },
+  {
+    label: "Messages",
+    icon: MessageSquare,
+    path: "/messages",
+  },
 ];
 
 export function Sidebar() {
+  const navigate = useNavigate();
   const {
     token,
     workspaces,
@@ -44,6 +97,7 @@ export function Sidebar() {
     setSelectedWorkspaceId,
     setSelectedSubjectId,
     setTheme,
+    removeWorkspace,
     resetSession,
   } = useAppStore();
   const {
@@ -53,6 +107,9 @@ export function Sidebar() {
   } = useUiStore();
 
   const [workspaceName, setWorkspaceName] = useState("");
+  const [deletingWorkspaceId, setDeletingWorkspaceId] = useState<string | null>(null);
+  const [workspaceNotice, setWorkspaceNotice] = useState<string | null>(null);
+  const [workspaceError, setWorkspaceError] = useState<string | null>(null);
 
   const visibleSubjects = useMemo(
     () => subjects.filter((subject) => subject.workspace_id === selectedWorkspaceId),
@@ -66,6 +123,30 @@ export function Sidebar() {
     setWorkspaces([workspace, ...workspaces]);
     setSelectedWorkspaceId(workspace.id);
     setWorkspaceName("");
+  }
+
+  async function deleteWorkspace(workspaceId: string, name: string) {
+    if (!token) return;
+    const confirmed = window.confirm(
+      `Delete "${name}" and all subjects, documents, conversations, files, and vectors under it?`
+    );
+    if (!confirmed) return;
+
+    setDeletingWorkspaceId(workspaceId);
+    setWorkspaceNotice(null);
+    setWorkspaceError(null);
+    try {
+      await api.deleteWorkspace(token, workspaceId);
+      removeWorkspace(workspaceId);
+      setWorkspaceNotice("Workspace deleted.");
+      if (selectedWorkspaceId === workspaceId) {
+        navigate("/subjects");
+      }
+    } catch (err) {
+      setWorkspaceError(err instanceof Error ? err.message : "Delete failed");
+    } finally {
+      setDeletingWorkspaceId(null);
+    }
   }
 
   const widthClass = sidebarCollapsed ? "w-[72px]" : "w-[280px]";
@@ -97,60 +178,139 @@ export function Sidebar() {
           )}
           <div className="grid gap-0.5">
             {workspaces.map((workspace) => (
-              <button
+              <div
                 key={workspace.id}
-                onClick={() => setSelectedWorkspaceId(workspace.id)}
                 className={cn(
-                  "flex items-center gap-2 rounded-lg px-2 py-2 text-left text-sm transition",
+                  "flex items-center gap-1 rounded-lg px-1 py-1 text-sm transition",
                   selectedWorkspaceId === workspace.id
                     ? "bg-brand/10 text-brand"
                     : "text-muted hover:bg-subtle/60 hover:text-foreground",
                 )}
                 title={workspace.name}
               >
-                <Users className="h-4 w-4 shrink-0" />
-                {!sidebarCollapsed && <span className="truncate">{workspace.name}</span>}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedWorkspaceId(workspace.id)}
+                  className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left"
+                >
+                  <Users className="h-4 w-4 shrink-0" />
+                  {!sidebarCollapsed && <span className="truncate">{workspace.name}</span>}
+                </button>
+                {!sidebarCollapsed && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    disabled={deletingWorkspaceId === workspace.id}
+                    onClick={() => void deleteWorkspace(workspace.id, workspace.name)}
+                    aria-label={`Delete ${workspace.name}`}
+                    title="Delete workspace"
+                  >
+                    {deletingWorkspaceId === workspace.id
+                      ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      : <Trash2 className="h-3.5 w-3.5" />}
+                  </Button>
+                )}
+              </div>
             ))}
           </div>
+          {!sidebarCollapsed && workspaceNotice && (
+            <p className="mt-2 rounded-lg border border-mint/25 bg-mint/10 px-2 py-1.5 text-xs text-mint">
+              {workspaceNotice}
+            </p>
+          )}
+          {!sidebarCollapsed && workspaceError && (
+            <p className="mt-2 rounded-lg border border-red-400/25 bg-red-500/10 px-2 py-1.5 text-xs text-red-700 dark:text-red-100">
+              {workspaceError}
+            </p>
+          )}
         </section>
 
         {selectedWorkspaceId && (
-          <section className="mb-4">
-            {!sidebarCollapsed && (
-              <p className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Workspace</p>
-            )}
-            <div className="grid gap-0.5">
-              {workspaceNav.map(({ label, icon: Icon, path }) => (
-                <NavLink
-                  key={path}
-                  to={path}
-                  onClick={() => setActiveRoute(path.replace("/", "") as AppRoute)}
-                  className={({ isActive }) => cn(
-                    "flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition",
-                    isActive
-                      ? "bg-brand/10 text-brand"
-                      : "text-muted hover:bg-subtle/60 hover:text-foreground",
-                  )}
-                  title={label}
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  {!sidebarCollapsed && label}
-                </NavLink>
-              ))}
-              <NavLink
-                to="/members"
-                className={({ isActive }) => cn(
-                  "flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition",
-                  isActive ? "bg-brand/10 text-brand" : "text-muted hover:bg-subtle/60 hover:text-foreground",
-                )}
-                title="Members"
-              >
-                <Users className="h-4 w-4 shrink-0" />
-                {!sidebarCollapsed && "Members"}
-              </NavLink>
-            </div>
-          </section>
+          <>
+            <section className="mb-4">
+              {!sidebarCollapsed && (
+                <p className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
+                  Workspace
+                </p>
+              )}
+
+              <div className="grid gap-0.5">
+                {workspaceSection.map(({ label, icon: Icon, path }) => (
+                  <NavLink
+                    key={path}
+                    to={path}
+                    className={({ isActive }) =>
+                      cn(
+                        "flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition",
+                        isActive
+                          ? "bg-brand/10 text-brand"
+                          : "text-muted hover:bg-subtle/60 hover:text-foreground"
+                      )
+                    }
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {!sidebarCollapsed && label}
+                  </NavLink>
+                ))}
+              </div>
+            </section>
+
+            <section className="mb-4">
+              {!sidebarCollapsed && (
+                <p className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
+                  Knowledge
+                </p>
+              )}
+
+              <div className="grid gap-0.5">
+                {knowledgeSection.map(({ label, icon: Icon, path }) => (
+                  <NavLink
+                    key={path}
+                    to={path}
+                    className={({ isActive }) =>
+                      cn(
+                        "flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition",
+                        isActive
+                          ? "bg-brand/10 text-brand"
+                          : "text-muted hover:bg-subtle/60 hover:text-foreground"
+                      )
+                    }
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {!sidebarCollapsed && label}
+                  </NavLink>
+                ))}
+              </div>
+            </section>
+
+            <section className="mb-4">
+              {!sidebarCollapsed && (
+                <p className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
+                  Collaboration
+                </p>
+              )}
+
+              <div className="grid gap-0.5">
+                {collaborationSection.map(({ label, icon: Icon, path }) => (
+                  <NavLink
+                    key={path}
+                    to={path}
+                    className={({ isActive }) =>
+                      cn(
+                        "flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition",
+                        isActive
+                          ? "bg-brand/10 text-brand"
+                          : "text-muted hover:bg-subtle/60 hover:text-foreground"
+                      )
+                    }
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {!sidebarCollapsed && label}
+                  </NavLink>
+                ))}
+              </div>
+            </section>
+          </>
         )}
 
         {!sidebarCollapsed && selectedWorkspaceId && visibleSubjects.length > 0 && (
@@ -177,54 +337,70 @@ export function Sidebar() {
       </div>
 
       <div className="border-t border-line p-2">
+        {!sidebarCollapsed && (
+          <p className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
+            Global
+          </p>
+        )}
+
         <div className="grid gap-0.5">
-          <NavLink
-            to="/messages"
-            className={({ isActive }) => cn(
-              "flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition",
-              isActive ? "bg-brand/10 text-brand" : "text-muted hover:bg-subtle/60",
-            )}
-            title="Messages"
-          >
-            <MessageSquare className="h-4 w-4" />
-            {!sidebarCollapsed && "Messages"}
-          </NavLink>
-          <NavLink
-            to="/workspace-chat"
-            className={({ isActive }) => cn(
-              "flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition",
-              isActive ? "bg-brand/10 text-brand" : "text-muted hover:bg-subtle/60",
-            )}
-            title="Workspace chat"
-          >
-            <Hash className="h-4 w-4" />
-            {!sidebarCollapsed && "Workspace chat"}
-          </NavLink>
-          <NavLink
-            to="/settings"
-            className={({ isActive }) => cn(
-              "flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition",
-              isActive ? "bg-brand/10 text-brand" : "text-muted hover:bg-subtle/60",
-            )}
-            title="Settings"
-          >
-            <Settings className="h-4 w-4" />
-            {!sidebarCollapsed && "Settings"}
-          </NavLink>
+          {globalSection.map(({ label, icon: Icon, path }) => (
+            <NavLink
+              key={path}
+              to={path}
+              className={({ isActive }) =>
+                cn(
+                  "flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition",
+                  isActive
+                    ? "bg-brand/10 text-brand"
+                    : "text-muted hover:bg-subtle/60"
+                )
+              }
+            >
+              <Icon className="h-4 w-4" />
+              {!sidebarCollapsed && label}
+            </NavLink>
+          ))}
         </div>
 
-        <div className={cn("mt-2 flex items-center gap-1", sidebarCollapsed ? "flex-col" : "justify-between px-1")}>
+        <div
+          className={cn(
+            "mt-2 flex items-center gap-1",
+            sidebarCollapsed ? "flex-col" : "justify-between px-1"
+          )}
+        >
           <NotificationBell />
+
+          <Button
+            asChild
+            variant="ghost"
+            size="icon"
+          >
+            <NavLink to="/settings">
+              <Settings className="h-4 w-4" />
+            </NavLink>
+          </Button>
+
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            aria-label="Toggle theme"
+            onClick={() =>
+              setTheme(theme === "dark" ? "light" : "dark")
+            }
           >
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            {theme === "dark"
+              ? <Sun className="h-4 w-4" />
+              : <Moon className="h-4 w-4" />}
           </Button>
+
           {!sidebarCollapsed && (
-            <Button variant="ghost" size="sm" onClick={resetSession}>Logout</Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={resetSession}
+            >
+              Logout
+            </Button>
           )}
         </div>
       </div>

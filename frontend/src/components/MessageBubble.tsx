@@ -1,15 +1,15 @@
+import { Check, Copy, Quote } from "lucide-react";
+import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
 import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
-import { Check, Copy, Quote } from "lucide-react";
-import { useState } from "react";
-import type { FigureReference, Message } from "../types";
 import { cn } from "../lib/utils";
 import { useAppStore } from "../store/app-store";
-import { Button } from "./ui/button";
+import type { FigureReference, Message } from "../types";
 import { FigureModal, FigureThumbnail } from "./figures/FigurePreview";
+import { Button } from "./ui/button";
 
 function titleFor(citation: { section_title?: string; section?: string; filename?: string }) {
   return citation.section_title ?? citation.section ?? citation.filename ?? "Source";

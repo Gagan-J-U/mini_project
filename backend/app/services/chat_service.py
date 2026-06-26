@@ -231,7 +231,9 @@ def generate_chat_response(
 
         citations=json.dumps(
             citations
-        )
+        ),
+
+        referenced_figures=referenced_figures
     )
 
     db.add(assistant_message)

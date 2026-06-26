@@ -4,6 +4,7 @@ from sqlalchemy import Text
 from sqlalchemy import DateTime
 from sqlalchemy import Boolean
 from sqlalchemy import ForeignKey
+from sqlalchemy import JSON
 from sqlalchemy.orm import relationship
 
 from datetime import datetime
@@ -44,6 +45,11 @@ class Notification(Base):
         nullable=True
     )
 
+    metadata_json = Column(
+        JSON,
+        nullable=True,
+    )
+
     is_read = Column(
         Boolean,
         default=False
@@ -57,3 +63,5 @@ class Notification(Base):
     user = relationship(
         "User"
     )
+
+    

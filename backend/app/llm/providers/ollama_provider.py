@@ -45,6 +45,8 @@ class OllamaProvider(
         temperature: float = 0.2
     ):
 
+        print("ollama generating")
+
         stream = ollama.chat(
 
             model=self.model,

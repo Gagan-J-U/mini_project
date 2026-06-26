@@ -10,6 +10,9 @@ from app.schemas.notification import NotificationResponse
 from app.services.notification_service import (
     list_notifications,
     mark_notification_read,
+    mark_all_read,
+    delete_notification,
+    create_notification,
 )
 from app.models.notification import (
     Notification
@@ -30,6 +33,33 @@ def get_notifications(
         db=db,
         user_id=current_user.id,
     )
+
+
+@router.post("/mark-all-read", response_model=dict)
+def mark_all_notifications_read(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Mark all unread notifications for the current user as read.
+    Returns the count of updated rows.
+    """
+    updated = mark_all_read(db=db, user_id=current_user.id)
+    return {"updated": updated}
+
+
+@router.delete("/{notification_id}", response_model=dict)
+def delete_notification_endpoint(
+    notification_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Delete a notification owned by the current user.
+    Returns success status.
+    """
+    success = delete_notification(db=db, notification_id=notification_id, user_id=current_user.id)
+    if not success:
+        raise HTTPException(status_code=404, detail="Notification not found")
+    return {"deleted": True}
 
 
 @router.post("/{notification_id}/read", response_model=NotificationResponse)

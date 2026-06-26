@@ -36,6 +36,9 @@ class WorkspaceInvitationResponse(BaseModel):
 
     email: EmailStr
 
+    workspace_name: str | None = None
+
+
     role: str
 
     token: str
@@ -45,6 +48,8 @@ class WorkspaceInvitationResponse(BaseModel):
     expires_at: datetime
 
     accepted_at: datetime | None = None
+
+    created_by_username: str | None = None
 
     class Config:
 

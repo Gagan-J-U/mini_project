@@ -110,6 +110,7 @@ export interface ResearchProfile {
   id?: string;
   user_id: string;
   username?: string;
+  email?: string; 
   bio?: string | null;
   institution?: string | null;
   department?: string | null;

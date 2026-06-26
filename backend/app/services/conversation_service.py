@@ -35,6 +35,26 @@ def _parse_citations(raw: str | None) -> list[dict[str, Any]]:
     return []
 
 
+def _parse_referenced_figures(raw: Any) -> list[dict[str, Any]]:
+    if not raw:
+        return []
+
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except json.JSONDecodeError:
+            return []
+
+    if isinstance(raw, list):
+        return [
+            item
+            for item in raw
+            if isinstance(item, dict)
+        ]
+
+    return []
+
+
 def _conversation_for_user(
 
     db: Session,
@@ -129,6 +149,7 @@ def list_workspace_conversations(
         summaries.append({
             "id": conversation.id,
             "title": conversation.title,
+            "subject_id": conversation.subject_id,
             "created_at": conversation.created_at,
             "latest_message_preview": preview,
             "latest_activity": latest_activity or conversation.created_at,
@@ -230,6 +251,9 @@ def list_conversation_messages(
             "role": message.role,
             "content": message.content,
             "citations": _parse_citations(message.citations),
+            "referenced_figures": _parse_referenced_figures(
+                message.referenced_figures
+            ),
             "created_at": message.created_at
         }
         for message in messages

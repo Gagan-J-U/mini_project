@@ -19,6 +19,9 @@ from app.services.workspace_access_service import (
     list_accessible_workspaces,
     verify_workspace_access,
 )
+from app.services.deletion_service import (
+    delete_subject
+)
 
 router = APIRouter(
     prefix="/subjects",
@@ -71,4 +74,17 @@ def get_subjects(
         .filter(Subject.workspace_id.in_(workspace_ids))
         .order_by(Subject.created_at.desc())
         .all()
+    )
+
+
+@router.delete("/{subject_id}")
+def remove_subject(
+    subject_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    return delete_subject(
+        db=db,
+        subject_id=subject_id,
+        user_id=current_user.id,
     )

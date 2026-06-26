@@ -1,14 +1,17 @@
-import { forwardRef } from "react";
 import type { ButtonHTMLAttributes } from "react";
+import { forwardRef } from "react";
 import { cn } from "../../lib/utils";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "ghost" | "danger";
-  size?: "sm" | "md" | "icon";
+  size?: "sm" | "md" | "lg" | "icon";
+  // Present in some parts of the codebase but not used by this implementation.
+  asChild?: boolean;
 };
 
+
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant = "secondary", size = "md", ...props }, ref) => {
+  ({ className, variant = "secondary", size = "md", asChild: _asChild, ...props }, ref) => {
     return (
       <button
         ref={ref}
@@ -21,7 +24,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           variant === "danger" && "border-red-400/30 bg-red-500/15 text-red-700 hover:bg-red-500/25 dark:text-red-100",
           size === "sm" && "h-8 px-3 text-xs",
           size === "md" && "h-10 px-4 text-sm",
+          size === "lg" && "h-12 px-6 text-sm",
           size === "icon" && "h-9 w-9 p-0",
+
           className,
         )}
         {...props}

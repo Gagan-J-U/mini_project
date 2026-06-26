@@ -5,7 +5,7 @@ from datetime import datetime
 from fastapi import HTTPException
 from fastapi import status
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session,joinedload
 
 from app.models.user import User
 from app.models.workspace import Workspace
@@ -254,25 +254,35 @@ def accept_invitation(
 # ==========================================
 
 def get_workspace_members(
-
     db: Session,
-
     workspace_id: str
 ):
-
-    return (
-
-        db.query(
-            WorkspaceMember
+    members = (
+        db.query(WorkspaceMember)
+        .options(
+            joinedload(
+                WorkspaceMember.user
+            )
         )
-
         .filter(
             WorkspaceMember.workspace_id
             == workspace_id
         )
-
         .all()
     )
+
+    print("========== MEMBERS ==========")
+
+    for member in members:
+        print(
+            member.user_id,
+            member.user.username if member.user else None,
+            member.role
+        )
+
+    print("============================")
+
+    return members
 
 
 # ==========================================
@@ -311,35 +321,21 @@ def get_workspace_invitations(
 
 
 def get_received_invitations(
-
-    db: Session,
-
-    user_id: str,
-
-    email: str
+    db,
+    user_id,
+    email
 ):
-
     return (
-
-        db.query(
-            WorkspaceInvitation
-        )
-
-        .filter(
-            WorkspaceInvitation.accepted_at.is_(None),
-            (
-                WorkspaceInvitation.invited_user_id
-                == user_id
-            ) | (
-                WorkspaceInvitation.email
-                == email
+        db.query(WorkspaceInvitation)
+        .options(
+            joinedload(
+                WorkspaceInvitation.workspace
             )
         )
-
-        .order_by(
-            WorkspaceInvitation.created_at.desc()
+        .filter(
+            WorkspaceInvitation.email == email,
+            WorkspaceInvitation.accepted_at.is_(None)
         )
-
         .all()
     )
 

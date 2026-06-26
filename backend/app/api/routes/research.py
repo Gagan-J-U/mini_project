@@ -100,13 +100,53 @@ def profile_by_user(
     )
 ):
 
-    return get_profile(
+    profile = get_profile(
 
         db=db,
 
         user_id=user_id
     )
 
+    return {
+
+        "id": profile.id,
+
+        "user_id": profile.user_id,
+
+        "username": (
+            profile.user.username
+            if profile.user
+            else None
+        ),
+
+        "email": (
+            profile.user.email
+            if profile.user
+            else None
+        ),
+
+        "bio": profile.bio,
+
+        "institution": profile.institution,
+
+        "department": profile.department,
+
+        "skills": profile.skills,
+
+        "interests": profile.interests,
+
+        "github_url": profile.github_url,
+
+        "linkedin_url": profile.linkedin_url,
+
+        "website_url": profile.website_url,
+
+        "visibility": profile.visibility,
+
+        "created_at": profile.created_at,
+
+        "updated_at": profile.updated_at,
+    }
 
 # ==========================================
 # DISCOVER RESEARCHERS

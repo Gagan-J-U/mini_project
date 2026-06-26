@@ -1,5 +1,6 @@
 import os
 import pickle
+import shutil
 
 import faiss
 import numpy as np
@@ -124,6 +125,52 @@ def save_index_and_ids(
     ] = (
         index,
         figure_ids
+    )
+
+
+def clear_subject_cache(
+    workspace_id,
+    subject_id
+):
+    _index_cache.pop(
+        (
+            workspace_id,
+            subject_id
+        ),
+        None
+    )
+
+
+def delete_subject_directory(
+    workspace_id,
+    subject_id
+):
+    clear_subject_cache(
+        workspace_id,
+        subject_id
+    )
+    shutil.rmtree(
+        get_subject_directory(
+            workspace_id,
+            subject_id
+        ),
+        ignore_errors=True
+    )
+
+
+def delete_workspace_directory(
+    workspace_id
+):
+    for key in list(_index_cache.keys()):
+        if key[0] == workspace_id:
+            _index_cache.pop(key, None)
+
+    shutil.rmtree(
+        os.path.join(
+            FIGURE_IMAGE_DIR,
+            workspace_id
+        ),
+        ignore_errors=True
     )
 
 

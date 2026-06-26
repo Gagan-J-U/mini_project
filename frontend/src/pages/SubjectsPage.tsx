@@ -1,14 +1,16 @@
 import { FormEvent, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { BookOpen, FileText, MessageSquare, Plus } from "lucide-react";
+import { BookOpen, FileText, Loader2, MessageSquare, Plus, Trash2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAppStore } from "../store/app-store";
-import { EmptyState } from "../components/ui/empty-state";
+import { EmptyState, ErrorState } from "../components/ui/empty-state";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Skeleton } from "../components/ui/skeleton";
 
 export function SubjectsPage() {
+  const navigate = useNavigate();
   const {
     token,
     subjects,
@@ -18,9 +20,13 @@ export function SubjectsPage() {
     selectedSubjectId,
     setSubjects,
     setSelectedSubjectId,
+    removeSubject,
   } = useAppStore();
   const [subjectName, setSubjectName] = useState("");
   const [loading, setLoading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const visibleSubjects = useMemo(
     () => subjects.filter((s) => s.workspace_id === selectedWorkspaceId),
@@ -31,13 +37,41 @@ export function SubjectsPage() {
     event.preventDefault();
     if (!token || !selectedWorkspaceId || !subjectName.trim()) return;
     setLoading(true);
+    setError(null);
     try {
       const subject = await api.createSubject(token, subjectName.trim(), selectedWorkspaceId);
       setSubjects([subject, ...subjects]);
       setSelectedSubjectId(subject.id);
       setSubjectName("");
+      setNotice("Subject created.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Create failed");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function deleteSubject(subjectId: string, name: string) {
+    if (!token) return;
+    const confirmed = window.confirm(
+      `Delete "${name}" and all documents, figures, conversations, files, and vectors under it?`
+    );
+    if (!confirmed) return;
+
+    setDeletingId(subjectId);
+    setError(null);
+    setNotice(null);
+    try {
+      await api.deleteSubject(token, subjectId);
+      removeSubject(subjectId);
+      setNotice("Subject deleted.");
+      if (selectedSubjectId === subjectId) {
+        navigate("/subjects");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Delete failed");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -73,36 +107,58 @@ export function SubjectsPage() {
             const docCount = documents.filter((d) => d.subject_id === subject.id).length;
             const convCount = conversations.length;
             return (
-              <motion.button
+              <motion.article
                 key={subject.id}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.04 }}
-                onClick={() => setSelectedSubjectId(subject.id)}
                 className={`rounded-2xl border p-5 text-left transition hover:-translate-y-0.5 ${
                   selectedSubjectId === subject.id
                     ? "border-brand/30 bg-brand/5 shadow-soft"
                     : "border-line bg-panel hover:border-brand/20"
                 }`}
               >
-                <div className="flex items-start justify-between">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand/10 text-brand">
-                    <BookOpen className="h-5 w-5" />
+                <button
+                  type="button"
+                  onClick={() => setSelectedSubjectId(subject.id)}
+                  className="w-full text-left"
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand/10 text-brand">
+                      <BookOpen className="h-5 w-5" />
+                    </div>
+                    {selectedSubjectId === subject.id && (
+                      <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-medium text-brand">Active</span>
+                    )}
                   </div>
-                  {selectedSubjectId === subject.id && (
-                    <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-medium text-brand">Active</span>
-                  )}
-                </div>
-                <h3 className="mt-4 text-lg font-semibold text-foreground">{subject.name}</h3>
-                <div className="mt-4 grid grid-cols-3 gap-2">
-                  <Stat label="Documents" value={docCount} icon={FileText} />
-                  <Stat label="Conversations" value={convCount} icon={MessageSquare} />
-                  <Stat label="Figures" value="—" icon={BookOpen} />
-                </div>
-              </motion.button>
+                  <h3 className="mt-4 text-lg font-semibold text-foreground">{subject.name}</h3>
+                  <div className="mt-4 grid grid-cols-3 gap-2">
+                    <Stat label="Documents" value={docCount} icon={FileText} />
+                    <Stat label="Conversations" value={convCount} icon={MessageSquare} />
+                    <Stat label="Figures" value="-" icon={BookOpen} />
+                  </div>
+                </button>
+                <Button
+                  className="mt-4 w-full"
+                  variant="danger"
+                  size="sm"
+                  disabled={deletingId === subject.id}
+                  onClick={() => void deleteSubject(subject.id, subject.name)}
+                >
+                  {deletingId === subject.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                  Delete
+                </Button>
+              </motion.article>
             );
           })}
         </div>
+
+        {notice && (
+          <div className="mt-4 rounded-xl border border-mint/25 bg-mint/10 px-4 py-3 text-sm text-mint">
+            {notice}
+          </div>
+        )}
+        {error && <div className="mt-4"><ErrorState description={error} onRetry={() => setError(null)} /></div>}
 
         {!visibleSubjects.length && !loading && (
           <EmptyState

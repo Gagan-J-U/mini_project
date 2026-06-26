@@ -1,5 +1,6 @@
-import { FileText, Grid3X3, List, Search, Upload } from "lucide-react";
+import { FileText, Grid3X3, List, Loader2, Search, Trash2, Upload } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { EmptyState, ErrorState } from "../components/ui/empty-state";
@@ -10,13 +11,17 @@ import { useAppStore } from "../store/app-store";
 import { useUiStore } from "../store/ui-store";
 
 export function DocumentsPage() {
-  const { token, documents, selectedSubjectId, setDocuments } = useAppStore();
+  const navigate = useNavigate();
+
+  const { token, documents, selectedSubjectId, setDocuments, removeDocument } = useAppStore();
   const { documentViewMode, setDocumentViewMode } = useUiStore();
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<"date" | "name">("date");
   const [uploading, setUploading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -39,10 +44,32 @@ export function DocumentsPage() {
     try {
       const record = await api.uploadDocument(token, selectedSubjectId, file, setProgress);
       setDocuments([record, ...documents]);
+      setNotice("Document uploaded.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed");
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function deleteDocument(documentId: string, filename: string) {
+    if (!token) return;
+    const confirmed = window.confirm(
+      `Delete "${filename}" and all extracted chunks, figures, files, and vectors?`
+    );
+    if (!confirmed) return;
+
+    setDeletingId(documentId);
+    setError(null);
+    setNotice(null);
+    try {
+      await api.deleteDocument(token, documentId);
+      removeDocument(documentId);
+      setNotice("Document deleted.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Delete failed");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -117,12 +144,34 @@ export function DocumentsPage() {
             <p className="mt-1 text-xs text-muted">Uploading… {progress}%</p>
           </div>
         )}
+        {notice && (
+          <div className="mt-4 rounded-xl border border-mint/25 bg-mint/10 px-4 py-3 text-sm text-mint">
+            {notice}
+          </div>
+        )}
         {error && <div className="mt-4"><ErrorState description={error} onRetry={() => setError(null)} /></div>}
 
         {documentViewMode === "grid" ? (
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((doc) => (
-              <article key={doc.id} className="rounded-xl border border-line bg-panel p-4 transition hover:border-brand/20">
+              <article
+                key={doc.id}
+                onClick={() =>
+                  navigate(
+                    `/documents/view/${doc.id}`
+                  )
+                }
+                className="
+                  cursor-pointer
+                  rounded-xl
+                  border
+                  border-line
+                  bg-panel
+                  p-4
+                  transition
+                  hover:border-brand/20
+                "
+              >
                 <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand/10 text-brand">
                   <FileText className="h-5 w-5" />
                 </div>
@@ -138,6 +187,30 @@ export function DocumentsPage() {
                 <p className="mt-2 text-xs text-muted">
                   {doc.file_size ? `${Math.round(doc.file_size / 1024)} KB` : "Unknown size"}
                 </p>
+                <Button
+                  className="mt-3 w-full"
+                  onClick={(e) => {
+                    e.stopPropagation();
+
+                    navigate(
+                      `/documents/view/${doc.id}`
+                    );
+                  }}
+                >
+                  Open PDF
+                </Button>
+                <Button
+                  className="mt-2 w-full"
+                  variant="danger"
+                  disabled={deletingId === doc.id}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void deleteDocument(doc.id, doc.filename);
+                  }}
+                >
+                  {deletingId === doc.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                  Delete
+                </Button>
               </article>
             ))}
           </div>
@@ -150,6 +223,7 @@ export function DocumentsPage() {
                   <th className="px-4 py-3">Uploaded</th>
                   <th className="px-4 py-3">Size</th>
                   <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -163,6 +237,17 @@ export function DocumentsPage() {
                         ? doc.processing_status.replace(/_/g, " ")
                         : "Pending"}
                     </Badge></td>
+                    <td className="px-4 py-3 text-right">
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        disabled={deletingId === doc.id}
+                        onClick={() => void deleteDocument(doc.id, doc.filename)}
+                      >
+                        {deletingId === doc.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                        Delete
+                      </Button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

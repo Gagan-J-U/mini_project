@@ -55,6 +55,9 @@ from app.services.figure_image_index_service import (
     index_figure_images
 )
 
+from app.ingestion.chunk_embedding_builder import (
+    build_chunk_embedding_text
+)
 
 def ingest_document(
     document,
@@ -167,7 +170,12 @@ def ingest_document(
     # TEXT EMBEDDINGS
     # ======================================
     try:
-        chunk_texts = [chunk.text for chunk in stored_chunks]
+        chunk_texts = [
+
+            build_chunk_embedding_text(chunk)
+
+            for chunk in stored_chunks
+        ]
         embeddings = generate_embeddings(chunk_texts)
         document.processing_status = "text_embeddings_generated"
         db.add(document)
@@ -206,7 +214,18 @@ def ingest_document(
     # BM25
     # ======================================
     try:
-        bm25_chunks = [{"chunk_id": chunk.id, "text": chunk.text} for chunk in stored_chunks]
+        bm25_chunks = [
+
+            {
+
+                "chunk_id": chunk.id,
+
+                "text": build_chunk_embedding_text(chunk)
+
+            }
+
+            for chunk in stored_chunks
+        ]
         save_bm25_corpus(
             workspace_id=workspace_id,
             subject_id=subject_id,

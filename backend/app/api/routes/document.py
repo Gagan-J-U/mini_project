@@ -26,6 +26,10 @@ from app.services.document_ingestion_service import (
     ingest_document_by_id
 )
 
+from app.services.deletion_service import (
+    delete_document
+)
+
 from app.services.workspace_access_service import (
     verify_workspace_access,
 )
@@ -163,4 +167,17 @@ def get_subject_documents(
         .filter(Document.subject_id == subject_id)
         .order_by(Document.uploaded_at.desc())
         .all()
+    )
+
+
+@router.delete("/{document_id}")
+def remove_document(
+    document_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    return delete_document(
+        db=db,
+        document_id=document_id,
+        user_id=current_user.id,
     )

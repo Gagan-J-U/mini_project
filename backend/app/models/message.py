@@ -3,6 +3,7 @@ from sqlalchemy import String
 from sqlalchemy import Text
 from sqlalchemy import DateTime
 from sqlalchemy import ForeignKey
+from sqlalchemy import JSON
 
 from sqlalchemy.orm import relationship
 
@@ -58,6 +59,11 @@ class Message(Base):
 
     citations = Column(
         Text,
+        nullable=True
+    )
+
+    referenced_figures = Column(
+        JSON,
         nullable=True
     )
 

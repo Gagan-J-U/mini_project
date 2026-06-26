@@ -33,12 +33,96 @@ def retrieve_figures(
 
     query: str,
 
+    retrieved_chunks=None,
+
     top_k: int = 5
 ):
 
-    # ----------------------------------
+    # ==================================
+    # Collect Retrieved Pages/Documents
+    # ==================================
+
+    retrieved_pages = set()
+
+    expanded_pages = set()
+
+    retrieved_document_ids = set()
+
+    if retrieved_chunks:
+
+        for chunk in retrieved_chunks:
+
+            retrieved_document_ids.add(
+                chunk["document_id"]
+            )
+
+            start_page = chunk.get(
+                "start_page"
+            )
+
+            end_page = chunk.get(
+                "end_page"
+            )
+
+            if start_page is None:
+                continue
+
+            if end_page is None:
+                end_page = start_page
+
+            for page in range(
+                start_page,
+                end_page + 1
+            ):
+
+                retrieved_pages.add(page)
+
+                expanded_pages.add(page)
+
+                if page > 1:
+                    expanded_pages.add(page - 1)
+
+                expanded_pages.add(page + 1)
+
+    # ==================================
+    # Retrieve Figures From Pages
+    # ==================================
+
+    page_figures = []
+
+    if expanded_pages and retrieved_document_ids:
+
+        page_figures = (
+
+            db.query(Figure)
+
+            .filter(
+
+                Figure.document_id.in_(
+                    retrieved_document_ids
+                ),
+
+                Figure.page_number.in_(
+                    expanded_pages
+                )
+
+            )
+
+            .order_by(
+
+                Figure.page_number,
+
+                Figure.figure_index
+
+            )
+
+            .all()
+
+        )
+
+    # ==================================
     # Caption Search (BGE)
-    # ----------------------------------
+    # ==================================
 
     caption_query_embedding = (
         generate_embedding(
@@ -53,16 +137,15 @@ def retrieve_figures(
 
             subject_id=subject_id,
 
-            query_embedding=
-            caption_query_embedding,
+            query_embedding=caption_query_embedding,
 
             top_k=20
         )
     )
 
-    # ----------------------------------
+    # ==================================
     # Image Search (SigLIP)
-    # ----------------------------------
+    # ==================================
 
     image_query_embedding = (
         generate_siglip_text_embedding(
@@ -77,36 +160,68 @@ def retrieve_figures(
 
             subject_id=subject_id,
 
-            query_embedding=
-            image_query_embedding,
+            query_embedding=image_query_embedding,
 
             top_k=20
         )
     )
 
-    # ----------------------------------
-    # Fusion
-    # ----------------------------------
+    # ==================================
+    # Rank Fusion
+    # ==================================
 
-    fused_results = (
-        reciprocal_rank_fusion(
+    fused_results = reciprocal_rank_fusion(
 
-            caption_results,
+        caption_results,
 
-            image_results
-        )
+        image_results
+
     )
 
-    figure_ids = [
+    # ==================================
+    # Merge Results
+    # ==================================
 
-        figure_id
+    merged_figure_ids = []
 
-        for figure_id, _ in fused_results[
-            :top_k
-        ]
-    ]
+    # 1. Page figures first
 
-    if not figure_ids:
+    for figure in page_figures:
+
+        if figure.id not in merged_figure_ids:
+
+            merged_figure_ids.append(
+                figure.id
+            )
+
+    # 2. Fill remaining slots using semantic search
+
+    max_semantic = max(
+
+        0,
+
+        top_k - len(merged_figure_ids)
+
+    )
+
+    semantic_added = 0
+
+    for figure_id, _ in fused_results:
+
+        if figure_id in merged_figure_ids:
+            continue
+
+        if semantic_added >= max_semantic:
+            break
+
+        merged_figure_ids.append(
+            figure_id
+        )
+
+        semantic_added += 1
+
+    if not merged_figure_ids:
+
         return []
 
     figures = (
@@ -115,11 +230,12 @@ def retrieve_figures(
 
         .filter(
             Figure.id.in_(
-                figure_ids
+                merged_figure_ids
             )
         )
 
         .all()
+
     )
 
     figure_map = {
@@ -127,11 +243,12 @@ def retrieve_figures(
         figure.id: figure
 
         for figure in figures
+
     }
 
     results = []
 
-    for figure_id in figure_ids:
+    for figure_id in merged_figure_ids:
 
         figure = figure_map.get(
             figure_id
@@ -142,23 +259,18 @@ def retrieve_figures(
 
         results.append({
 
-            "figure_id":
-            figure.id,
+            "figure_id": figure.id,
 
-            "page_number":
-            figure.page_number,
+            "page_number": figure.page_number,
 
-            "caption":
-            figure.caption,
+            "caption": figure.caption,
 
-            "image_path":
-            figure.image_path,
+            "image_path": figure.image_path,
 
-            "width":
-            figure.width,
+            "width": figure.width,
 
-            "height":
-            figure.height
+            "height": figure.height
+
         })
 
     return results

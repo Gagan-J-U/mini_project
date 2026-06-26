@@ -18,9 +18,8 @@ from app.services.workspace_chat_service import send_workspace_message
 from app.services.workspace_access_service import verify_workspace_access
 from app.services.presence_service import presence_service
 from app.websocket.connection_manager import manager
-from app.services.notification_service import (
-    create_notification
-)
+from datetime import datetime
+from app.services.notification_service import create_notification
 
 from app.services.dm_service import (
     get_dm_conversation
@@ -71,6 +70,44 @@ async def websocket_dm(
                 await websocket.send_json({"error": "Message content cannot be empty"})
                 continue
 
+            # Handle typing indicator
+            if payload.get("type") == "typing":
+                # Broadcast typing event to other participants
+                await manager.broadcast_conversation(
+                    conversation_id,
+                    {
+                        "type": "typing",
+                        "user_id": current_user.id,
+                        "username": current_user.username,
+                    },
+                )
+                continue
+            # Handle read receipt
+            if payload.get("type") == "read":
+                message_ids = payload.get("message_ids", [])
+                if isinstance(message_ids, list) and message_ids:
+                    from app.models.dm_message import DMMessage
+                    # Mark each message as read for this user
+                    for msg_id in message_ids:
+                        dm_msg = (
+                            db.query(DMMessage)
+                            .filter(DMMessage.id == msg_id)
+                            .first()
+                        )
+                        if dm_msg and dm_msg.sender_id != current_user.id:
+                            dm_msg.read_at = datetime.utcnow()
+                    db.commit()
+                    # Broadcast read receipt to conversation participants
+                    await manager.broadcast_conversation(
+                        conversation_id,
+                        {
+                            "type": "read",
+                            "user_id": current_user.id,
+                            "message_ids": message_ids,
+                        },
+                    )
+                continue
+            # Send the DM message after content validation
             message = send_dm_message(
                 db=db,
                 conversation_id=conversation_id,
@@ -184,12 +221,15 @@ async def websocket_notifications(
 ):
 
     await websocket.accept()
-
+    user_id = str(current_user.id)
+    # Mark user as online in presence service
+    presence_service.set_online(user_id)
+    # Register connection for notifications
     await manager.connect(
         websocket=websocket,
         room_type="notification",
-        room_id=current_user.id,
-        user_id=current_user.id,
+        room_id=user_id,
+        user_id=user_id,
     )
 
     try:

@@ -105,6 +105,11 @@ export const api = {
       body: JSON.stringify({ name }),
     }, token);
   },
+  deleteWorkspace(token: string, workspaceId: string) {
+    return request<{ id: string; deleted: boolean }>(`/workspaces/${workspaceId}`, {
+      method: "DELETE",
+    }, token);
+  },
   subjects(token: string) {
     return request<Subject[]>("/subjects/", {}, token);
   },
@@ -112,6 +117,11 @@ export const api = {
     return request<Subject>("/subjects/", {
       method: "POST",
       body: JSON.stringify({ name, workspace_id: workspaceId }),
+    }, token);
+  },
+  deleteSubject(token: string, subjectId: string) {
+    return request<{ id: string; deleted: boolean }>(`/subjects/${subjectId}`, {
+      method: "DELETE",
     }, token);
   },
   documents(token: string, subjectId: string) {
@@ -154,6 +164,11 @@ export const api = {
       xhr.send(form);
     });
   },
+  deleteDocument(token: string, documentId: string) {
+    return request<{ id: string; deleted: boolean }>(`/documents/${documentId}`, {
+      method: "DELETE",
+    }, token);
+  },
   dmConversations(token: string) {
     return request<{
       id: string;
@@ -161,6 +176,8 @@ export const api = {
       other_username: string;
       latest_message: string | null;
       latest_message_at: string | null;
+      unread_count?: number;
+      online?: boolean;
     }[]>("/dm/conversations", {}, token).then((conversations) =>
       conversations.map((conversation) => ({
         id: conversation.id,
@@ -168,7 +185,7 @@ export const api = {
         participant_name: conversation.other_username,
         last_message: conversation.latest_message ?? "",
         last_message_at: conversation.latest_message_at ?? "",
-        unread_count: 0,
+        unread_count: conversation.unread_count ?? 0,
         online: conversation.online ?? false,
       })),
     );
@@ -329,7 +346,15 @@ export const api = {
       token
     );
   },
-  
+  unreadNotificationCount(
+    token: string
+  ) {
+    return request<{ count: number }>(
+      "/notifications/unread-count",
+      {},
+      token
+    );
+  },
   markNotificationRead(
     token: string,
     notificationId: string

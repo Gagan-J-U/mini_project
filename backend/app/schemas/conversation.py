@@ -7,6 +7,7 @@ from pydantic import BaseModel
 class ConversationSummary(BaseModel):
     id: str
     title: str
+    subject_id: str
     created_at: datetime
     latest_message_preview: str | None
     latest_activity: datetime
@@ -34,6 +35,7 @@ class MessageResponse(BaseModel):
     role: str
     content: str
     citations: list[dict[str, Any]] = []
+    referenced_figures: list[dict[str, Any]] = []
     created_at: datetime
 
 

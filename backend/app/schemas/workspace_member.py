@@ -10,22 +10,15 @@ from datetime import datetime
 
 class WorkspaceMemberResponse(BaseModel):
 
-    id: str
-
-    workspace_id: str
-
     user_id: str
 
-    username: str
+    username: str | None = None
 
-    email: EmailStr
+    email: str | None = None
 
     role: str
 
-    created_at: datetime
-
     class Config:
-
         from_attributes = True
 
 

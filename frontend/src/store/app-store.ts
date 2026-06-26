@@ -47,6 +47,9 @@ interface AppState {
   setDocuments: (documents: DocumentRecord[]) => void;
   setConversations: (conversations: ConversationSummary[]) => void;
   setMessages: (messages: Message[]) => void;
+  removeWorkspace: (id: string) => void;
+  removeSubject: (id: string) => void;
+  removeDocument: (id: string) => void;
   appendMessage: (message: Message) => void;
   updateStreamingMessage: (content: string, citations?: Citation[], figures?: Message["referenced_figures"]) => void;
   setSelectedWorkspaceId: (id: string | null) => void;
@@ -108,6 +111,38 @@ export const useAppStore = create<AppState>()(
       setDocuments: (documents) => set({ documents }),
       setConversations: (conversations) => set({ conversations }),
       setMessages: (messages) => set({ messages }),
+      removeWorkspace: (id) => set((state) => {
+        const removedSubjectIds = state.subjects
+          .filter((subject) => subject.workspace_id === id)
+          .map((subject) => subject.id);
+
+        return {
+          workspaces: state.workspaces.filter((workspace) => workspace.id !== id),
+          subjects: state.subjects.filter((subject) => subject.workspace_id !== id),
+          documents: state.documents.filter((document) => !removedSubjectIds.includes(document.subject_id)),
+          conversations: state.conversations.filter((conversation) => {
+            if (!conversation.subject_id) return false;
+            return !removedSubjectIds.includes(conversation.subject_id);
+          }),
+          selectedWorkspaceId: state.selectedWorkspaceId === id ? null : state.selectedWorkspaceId,
+          selectedSubjectId: removedSubjectIds.includes(state.selectedSubjectId ?? "") ? null : state.selectedSubjectId,
+          selectedConversationId: null,
+          selectedCitation: null,
+          messages: [],
+        };
+      }),
+      removeSubject: (id) => set((state) => ({
+        subjects: state.subjects.filter((subject) => subject.id !== id),
+        documents: state.documents.filter((document) => document.subject_id !== id),
+        conversations: state.conversations.filter((conversation) => conversation.subject_id !== id),
+        selectedSubjectId: state.selectedSubjectId === id ? null : state.selectedSubjectId,
+        selectedConversationId: null,
+        selectedCitation: null,
+        messages: state.selectedSubjectId === id ? [] : state.messages,
+      })),
+      removeDocument: (id) => set((state) => ({
+        documents: state.documents.filter((document) => document.id !== id),
+      })),
       appendMessage: (message) => set((state) => ({ messages: [...state.messages, message] })),
       updateStreamingMessage: (content, citations = [], figures = []) => set((state) => {
         const messages = [...state.messages];
@@ -185,11 +220,14 @@ export const useAppStore = create<AppState>()(
         user: state.user,
         selectedWorkspaceId: state.selectedWorkspaceId,
         selectedSubjectId: state.selectedSubjectId,
+        selectedConversationId: state.selectedConversationId,
+        messages: state.messages,
         provider: state.provider,
         mode: state.mode,
         theme: state.theme,
         pinnedConversationIds: state.pinnedConversationIds,
       }),
     },
+
   ),
 );

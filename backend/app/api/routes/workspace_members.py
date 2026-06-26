@@ -1,5 +1,7 @@
 from fastapi import APIRouter
 from fastapi import Depends
+from app.models.workspace import Workspace
+from app.models.user import User
 
 from sqlalchemy.orm import Session
 
@@ -26,7 +28,8 @@ from app.schemas.workspace_invitation import (
 )
 
 from app.schemas.workspace_member import (
-    UpdateWorkspaceMemberRoleRequest
+    UpdateWorkspaceMemberRoleRequest,
+    WorkspaceMemberResponse
 )
 
 from app.services.workspace_member_service import (
@@ -133,30 +136,79 @@ def accept_workspace_invitation(
 # ==========================================
 
 @router.get(
-    "/{workspace_id}/members"
+    "/{workspace_id}/members",
+    response_model=list[WorkspaceMemberResponse]
 )
 def list_members(
-
     workspace_id: str,
-
-    db: Session = Depends(
-        get_db
-    ),
-
+    db: Session = Depends(get_db),
     _workspace = Depends(
-        require_workspace_role(
-            "viewer"
-        )
+        require_workspace_role("viewer")
     )
 ):
 
-    return get_workspace_members(
-
+    members = get_workspace_members(
         db=db,
-
         workspace_id=workspace_id
     )
 
+    response = []
+
+    for member in members:
+        response.append(
+            {
+                "user_id": member.user_id,
+                "username": (
+                    member.user.username
+                    if member.user
+                    else None
+                ),
+                "email": (
+                    member.user.email
+                    if member.user
+                    else None
+                ),
+                "role": member.role,
+            }
+        )
+
+    workspace = (
+        db.query(Workspace)
+        .filter(
+            Workspace.id == workspace_id
+        )
+        .first()
+    )
+
+    if workspace:
+
+        owner_exists = any(
+            m["user_id"] == workspace.user_id
+            for m in response
+        )
+
+        if not owner_exists:
+
+            owner = (
+                db.query(User)
+                .filter(
+                    User.id == workspace.user_id
+                )
+                .first()
+            )
+
+            if owner:
+                response.insert(
+                    0,
+                    {
+                        "user_id": owner.id,
+                        "username": owner.username,
+                        "email": owner.email,
+                        "role": "owner",
+                    }
+                )
+
+    return response
 
 # ==========================================
 # LIST INVITATIONS
@@ -194,39 +246,47 @@ def list_invitations(
     response_model=list[WorkspaceInvitationResponse]
 )
 def list_received_invitations(
-
-    db: Session = Depends(
-        get_db
-    ),
-
-    current_user: User = Depends(
-        get_current_user
-    )
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
-
     invitations = get_received_invitations(
-
         db=db,
-
         user_id=current_user.id,
-
         email=current_user.email
     )
 
-    return [
-        {
-            "id": invite.id,
-            "workspace_id": invite.workspace_id,
-            "workspace_name": invite.workspace.name if invite.workspace else None,
-            "email": invite.email,
-            "role": invite.role,
-            "token": invite.token,
-            "created_at": invite.created_at,
-            "expires_at": invite.expires_at,
-            "accepted_at": invite.accepted_at,
-        }
-        for invite in invitations
-    ]
+    response = []
+
+    for invite in invitations:
+
+        creator = (
+            db.query(User)
+            .filter(
+                User.id == invite.created_by
+            )
+            .first()
+        )
+
+        response.append(
+            {
+                "id": invite.id,
+                "workspace_id": invite.workspace_id,
+                "workspace_name": invite.workspace.name if invite.workspace else None,
+                "created_by_username": (
+                    creator.username
+                    if creator
+                    else None
+                ),
+                "email": invite.email,
+                "role": invite.role,
+                "token": invite.token,
+                "created_at": invite.created_at,
+                "expires_at": invite.expires_at,
+                "accepted_at": invite.accepted_at,
+            }
+        )
+
+    return response
 
 
 # ==========================================

@@ -1,4 +1,9 @@
-import { Mail, UserPlus, Users } from "lucide-react";
+import {
+  Mail,
+  Trash2,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { Avatar } from "../components/ui/avatar";
 import { Badge } from "../components/ui/badge";
@@ -24,6 +29,7 @@ export function MembersPage() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<WorkspaceMemberRole>("editor");
   const [inviteLoading, setInviteLoading] = useState(false);
+
 
 
   async function loadMembers() {
@@ -109,6 +115,33 @@ export function MembersPage() {
       await loadMembers();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Role update failed");
+    }
+  }
+
+  async function removeMember(
+    userId: string
+  ) {
+    if (
+      !token ||
+      !selectedWorkspaceId
+    ) {
+      return;
+    }
+
+    try {
+      await api.removeWorkspaceMember(
+        token,
+        selectedWorkspaceId,
+        userId
+      );
+
+      await loadMembers();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to remove member"
+      );
     }
   }
 
@@ -226,17 +259,48 @@ export function MembersPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge variant="brand">{member.role}</Badge>
+                  <Badge variant="brand">
+                    {member.role}
+                  </Badge>
+
                   {member.role !== "owner" && (
-                    <select
-                      value={member.role}
-                      onChange={(e) => void changeRole(member.user_id, e.target.value as WorkspaceMemberRole)}
-                      className="h-9 rounded-lg border border-line bg-card px-2 text-sm"
-                    >
-                      {roles.filter((r) => r !== "owner").map((role) => (
-                        <option key={role} value={role}>{role}</option>
-                      ))}
-                    </select>
+                    <>
+                      <select
+                        value={member.role}
+                        onChange={(e) =>
+                          void changeRole(
+                            member.user_id,
+                            e.target.value as WorkspaceMemberRole
+                          )
+                        }
+                        className="h-9 rounded-lg border border-line bg-card px-2 text-sm"
+                      >
+                        {roles
+                          .filter(
+                            (r) => r !== "owner"
+                          )
+                          .map((role) => (
+                            <option
+                              key={role}
+                              value={role}
+                            >
+                              {role}
+                            </option>
+                          ))}
+                      </select>
+
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          void removeMember(
+                            member.user_id
+                          )
+                        }
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </>
                   )}
                 </div>
               </div>

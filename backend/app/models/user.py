@@ -49,6 +49,11 @@ class User(Base):
         default=datetime.utcnow
     )
 
+    last_seen = Column(
+        DateTime,
+        nullable=True
+    )
+
     workspaces = relationship(
         "Workspace",
         back_populates="user",

@@ -1,4 +1,4 @@
-import { Github, Globe, Linkedin, Search, UserRound } from "lucide-react";
+import { Github, Globe, Linkedin, Mail, MessageSquare, Search, UserRound } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Avatar } from "../components/ui/avatar";
@@ -51,23 +51,41 @@ export function ResearchDirectoryPage() {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-6">
       <div className="mx-auto max-w-6xl">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold text-foreground">Research directory</h1>
-            <p className="mt-1 text-sm text-muted">Discover collaborators and message researchers directly.</p>
-          </div>
-          <Link to="/research/discover">
-            <Button variant="primary">Discover researchers</Button>
-          </Link>
+        <div className="rounded-3xl border border-line bg-panel p-8">
+          <h1 className="text-4xl font-bold text-foreground">
+            Research Directory
+          </h1>
+
+          <p className="mt-3 max-w-2xl text-muted">
+            Discover researchers, collaborators, and domain experts
+            across institutions and disciplines.
+          </p>
+
+          <form
+            onSubmit={search}
+            className="mt-8 flex gap-3"
+          >
+            <div className="relative flex-1">
+              <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" />
+
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search by interests, skills, projects, or institution..."
+                className="h-14 pl-12 text-base"
+              />
+            </div>
+
+            <Button
+              type="submit"
+              size="lg"
+              variant="primary"
+            >
+              Search
+            </Button>
+          </form>
         </div>
 
-        <form onSubmit={search} className="mt-6 flex gap-2">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Semantic search researchers..." className="pl-9" />
-          </div>
-          <Button type="submit" variant="primary" disabled={loading}>Search</Button>
-        </form>
 
         {error && <div className="mt-4"><ErrorState description={error} onRetry={() => void search()} /></div>}
         {loading && (
@@ -168,6 +186,8 @@ export function DiscoverResearchersPage() {
 
 export function ResearchProfilePage() {
   const { userId } = useParams();
+  const { token } = useAppStore();
+  const navigate = useNavigate();
   const [profile, setProfile] = useState<ResearchProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -180,6 +200,16 @@ export function ResearchProfilePage() {
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load profile"))
       .finally(() => setLoading(false));
   }, [userId]);
+
+  async function messageResearcher() {
+    if (!token || !profile?.user_id) return;
+    try {
+      await api.createDmConversation(token, profile.user_id);
+      navigate("/messages");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to start conversation");
+    }
+  }
 
   if (loading) {
     return (
@@ -197,17 +227,64 @@ export function ResearchProfilePage() {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-6">
       <div className="mx-auto max-w-3xl rounded-2xl border border-line bg-panel p-6">
-        <div className="flex items-start gap-4">
-          <Avatar name={profile.username ?? profile.user_id} />
-          <div>
-            <h1 className="text-2xl font-semibold text-foreground">{profile.username ?? "Researcher"}</h1>
-            <p className="text-sm text-muted">
-              {[profile.institution, profile.department].filter(Boolean).join(" · ") || "Independent researcher"}
-            </p>
+        <div className="
+          rounded-3xl
+          bg-card
+          p-8
+        ">
+          <div className="flex items-center gap-5">
+            <Avatar
+              name={
+                profile.username ??
+                profile.user_id
+              }
+              className="scale-150"
+            />
+
+            <div>
+              <h1 className="text-3xl font-bold text-foreground">
+                {profile.username ??
+                  "Researcher"}
+              </h1>
+
+              <p className="mt-1 text-muted">
+                {[profile.institution,
+                  profile.department]
+                  .filter(Boolean)
+                  .join(" • ")}
+              </p>
+
+              {profile.email && (
+                <p className="mt-1 flex items-center gap-1 text-sm text-muted">
+                  <Mail className="h-4 w-4 shrink-0" />
+                  {profile.email}
+                </p>
+              )}
+
+              <Button
+                variant="primary"
+                className="mt-4"
+                onClick={() => void messageResearcher()}
+              >
+                <MessageSquare className="mr-2 h-4 w-4" />
+                Message
+              </Button>
+            </div>
           </div>
+
+          {profile.bio && (
+            <p className="
+              mt-6
+              max-w-3xl
+              text-sm
+              leading-7
+              text-muted
+            ">
+              {profile.bio}
+            </p>
+          )}
         </div>
 
-        {profile.bio && <p className="mt-6 text-sm leading-7 text-foreground">{profile.bio}</p>}
 
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           <ProfileBlock title="Skills" content={profile.skills} />
@@ -230,6 +307,12 @@ export function ResearchProfilePage() {
               <Globe className="h-4 w-4" /> Website
             </a>
           )}
+
+          {profile.email && (
+            <a href={`mailto:${profile.email}`} className="inline-flex items-center gap-1 rounded-lg border border-line px-3 py-2 text-sm text-foreground hover:bg-subtle/40">
+              <Mail className="h-4 w-4" /> {profile.email}
+            </a>
+          )}
         </div>
       </div>
     </div>
@@ -245,33 +328,131 @@ function ResearchCard({
   showScore?: boolean;
   onMessage?: (profile: ResearchProfile) => void;
 }) {
-  const name = profile.username ?? `Researcher ${profile.user_id.slice(0, 6)}`;
+
+  const name =
+    profile.username ??
+    `Researcher ${profile.user_id.slice(0, 6)}`;
+
   return (
-    <div className="rounded-2xl border border-line bg-panel p-4 transition hover:border-brand/25 hover:shadow-soft">
-      <div className="flex items-start gap-3">
-        <Avatar name={name} />
-        <div className="min-w-0 flex-1">
-          <h3 className="truncate text-sm font-semibold text-foreground">{name}</h3>
-          <p className="truncate text-xs text-muted">{profile.institution ?? "—"}</p>
+    <div className="
+      group
+      rounded-3xl
+      border
+      border-line
+      bg-panel
+      p-5
+      transition-all
+      hover:-translate-y-1
+      hover:border-brand/30
+      hover:shadow-panel
+    ">
+      <div className="flex items-start justify-between">
+        <div className="flex gap-3">
+          <Avatar
+            name={name}
+          />
+
+          <div>
+            <h3 className="font-semibold text-foreground">
+              {name}
+            </h3>
+
+            <p className="text-sm text-muted">
+              {profile.institution ??
+                "Independent Researcher"}
+            </p>
+
+            {profile.department && (
+              <p className="text-xs text-muted">
+                {profile.department}
+              </p>
+            )}
+
+            {profile.email && (
+              <p className="text-xs text-muted flex items-center gap-1 mt-0.5">
+                <Mail className="h-3 w-3 shrink-0" />
+                {profile.email}
+              </p>
+            )}
+          </div>
         </div>
-        {showScore && profile.similarity_score !== undefined && (
-          <Badge variant="mint">{Math.round(profile.similarity_score * 100)}% match</Badge>
-        )}
+
+        {showScore &&
+          profile.similarity_score !== undefined && (
+            <div className="
+              rounded-full
+              bg-brand/10
+              px-3
+              py-1
+              text-xs
+              font-semibold
+              text-brand
+            ">
+              {Math.round(
+                profile.similarity_score * 100
+              )}
+              % Match
+            </div>
+          )}
       </div>
-      <p className="mt-3 line-clamp-3 text-xs leading-5 text-muted">{profile.bio ?? profile.interests ?? "No bio yet."}</p>
+
+      <p className="
+        mt-4
+        line-clamp-4
+        text-sm
+        leading-6
+        text-muted
+      ">
+        {profile.bio ??
+          profile.interests ??
+          "No bio available"}
+      </p>
+
       {profile.skills && (
-        <div className="mt-3 flex flex-wrap gap-1">
-          {profile.skills.split(",").slice(0, 3).map((skill) => (
-            <Badge key={skill} variant="outline">{skill.trim()}</Badge>
-          ))}
+        <div className="
+          mt-4
+          flex
+          flex-wrap
+          gap-2
+        ">
+          {profile.skills
+            .split(",")
+            .slice(0, 4)
+            .map((skill) => (
+              <Badge
+                key={skill}
+                variant="outline"
+              >
+                {skill.trim()}
+              </Badge>
+            ))}
         </div>
       )}
-      <div className="mt-4 flex items-center gap-2">
-        <Link to={`/research/profile/${profile.user_id}`} className="text-sm text-brand hover:underline">
-          View profile
+
+      <div className="
+        mt-5
+        flex
+        gap-2
+      ">
+        <Link
+          to={`/research/profile/${profile.user_id}`}
+          className="flex-1"
+        >
+          <Button
+            className="w-full"
+            variant="ghost"
+          >
+            View Profile
+          </Button>
         </Link>
+
         {onMessage && (
-          <Button type="button" size="sm" onClick={() => onMessage(profile)}>
+          <Button
+            className="flex-1"
+            onClick={() =>
+              onMessage(profile)
+            }
+          >
             Message
           </Button>
         )}
@@ -280,12 +461,41 @@ function ResearchCard({
   );
 }
 
-function ProfileBlock({ title, content }: { title: string; content?: string | null }) {
+function ProfileBlock({
+  title,
+  content,
+}: {
+  title: string;
+  content?: string | null;
+}) {
   if (!content) return null;
+
+  const items = content.split(",").map((s) => s.trim()).filter(Boolean);
+
   return (
-    <div className="rounded-xl border border-line bg-card p-4">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{title}</h3>
-      <p className="mt-2 text-sm leading-6 text-foreground">{content}</p>
+    <div className="
+      min-w-0
+      rounded-2xl
+      border
+      border-line
+      bg-card
+      p-5
+    ">
+      <h3 className="
+        text-sm
+        font-semibold
+        text-foreground
+      ">
+        {title}
+      </h3>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        {items.map((item) => (
+          <Badge key={item} variant="outline" className="break-words max-w-full">
+            {item}
+          </Badge>
+        ))}
+      </div>
     </div>
   );
 }

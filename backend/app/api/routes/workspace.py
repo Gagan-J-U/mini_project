@@ -18,6 +18,9 @@ from app.schemas.workspace import (
 from app.services.workspace_access_service import (
     list_accessible_workspaces,
 )
+from app.services.deletion_service import (
+    delete_workspace,
+)
 
 router=APIRouter(
   prefix="/workspaces",
@@ -47,5 +50,18 @@ def get_workspaces(
 ):
     return list_accessible_workspaces(
         db=db,
+        user_id=current_user.id,
+    )
+
+
+@router.delete("/{workspace_id}")
+def remove_workspace(
+    workspace_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    return delete_workspace(
+        db=db,
+        workspace_id=workspace_id,
         user_id=current_user.id,
     )
